@@ -157,20 +157,36 @@ function renderVideo(scenes, onProgress, signal) {
       });
     };
     const duration = scenes.reduce((a, b) => a + b.ms, 0);
+    let sceneIndex = 0,
+      sceneStarted = 0,
+      completedMs = 0,
+      lastSceneFrames = 0;
     function draw(now) {
       if (!started) started = now;
-      const elapsed = Math.min(now - started, duration - 1);
-      let offset = elapsed,
-        i = 0;
-      while (i < scenes.length - 1 && offset >= scenes[i].ms) {
-        offset -= scenes[i].ms;
-        i++;
-      }
-      drawScene(ctx, scenes[i], i, offset);
+      if (!sceneStarted) sceneStarted = now;
+      const scene = scenes[sceneIndex];
+      const sceneElapsed = Math.max(0, now - sceneStarted);
+      const sceneComplete = sceneElapsed >= scene.ms;
+      drawScene(ctx, scene, sceneIndex, sceneComplete ? scene.ms : sceneElapsed);
+      lastSceneFrames = sceneComplete ? lastSceneFrames + 1 : 0;
+      const elapsed = Math.min(
+        duration,
+        completedMs + Math.min(sceneElapsed, scene.ms),
+      );
       onProgress(Math.floor((elapsed / duration) * 100));
-      if (now - started >= duration) {
-        stop();
-        return;
+
+      // Advance at most one scene per frame and leave each scene on the canvas
+      // for two frames. A delayed animation frame can therefore never jump
+      // over the remaining scenes in the export.
+      if (sceneComplete && lastSceneFrames >= 2) {
+        completedMs += scene.ms;
+        if (sceneIndex === scenes.length - 1) {
+          stop();
+          return;
+        }
+        sceneIndex++;
+        sceneStarted = now;
+        lastSceneFrames = 0;
       }
       frame = requestAnimationFrame(draw);
     }
