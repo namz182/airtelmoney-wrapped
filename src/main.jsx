@@ -4,6 +4,14 @@ import { extractRows, sampleLines, totals } from "./core.mjs";
 import { makeScenes, drawScene, sceneText } from "./scenes.mjs";
 import "./style.css";
 
+function trackUmami(eventName) {
+  try {
+    if (typeof window.umami?.track === "function") window.umami.track(eventName);
+  } catch {
+    // Analytics must never interrupt statement processing or playback.
+  }
+}
+
 function Mosaic() {
   return (
     <div className="pix" aria-hidden="true">
@@ -170,14 +178,14 @@ function SceneCanvas({ scene, index, playing }) {
     node.height = 1280 * scale;
     ctx.scale(scale, scale);
     if (!playing || reduced) {
-      drawScene(ctx, scene, index, scene.ms, true);
+      drawScene(ctx, scene, index, scene.ms, true, false);
       return;
     }
     let handle, start;
     function run(now) {
       start ??= now;
       const elapsed = now - start;
-      drawScene(ctx, scene, index, elapsed);
+      drawScene(ctx, scene, index, elapsed, false, false);
       if (elapsed < scene.ms) handle = requestAnimationFrame(run);
     }
     handle = requestAnimationFrame(run);
@@ -195,6 +203,53 @@ function SceneCanvas({ scene, index, playing }) {
     </>
   );
 }
+let githubStarsRequest;
+function fetchGithubStars() {
+  githubStarsRequest ??= fetch(
+    "https://api.github.com/repos/namz182/airtelmoney-wrapped",
+    { headers: { Accept: "application/vnd.github+json" }, credentials: "omit" },
+  )
+    .then((response) => {
+      if (!response.ok) throw new Error("GitHub star count unavailable");
+      return response.json();
+    })
+    .then((data) =>
+      Number.isFinite(data.stargazers_count) ? data.stargazers_count : null,
+    )
+    .catch(() => null);
+  return githubStarsRequest;
+}
+function GithubButton() {
+  const [stars, setStars] = useState(null);
+  useEffect(() => {
+    let active = true;
+    fetchGithubStars().then((count) => {
+      if (active) setStars(count);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return (
+    <a
+      className="githubButton"
+      href="https://github.com/namz182/airtelmoney-wrapped"
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => trackUmami("github_clicked")}
+      aria-label={
+        stars === null
+          ? "Open Money Wrapped on GitHub"
+          : `Open Money Wrapped on GitHub, ${stars} stars`
+      }
+    >
+      <span>GitHub</span>
+      <span className="githubStars">
+        <span aria-hidden="true">★</span> {stars ?? "…"}
+      </span>
+    </a>
+  );
+}
 function SiteHeader({ showBack = false, onBack }) {
   return (
     <header className={"top" + (showBack ? " guideTop" : "")}>
@@ -204,33 +259,43 @@ function SiteHeader({ showBack = false, onBack }) {
         </span>
         Money<span>Wrapped</span>
       </a>
-      {showBack && (
-        <button
-          className="guideBack"
-          onClick={onBack}
-          aria-label="Back to Money Wrapped"
-        >
-          ← <span>Back</span>
-        </button>
-      )}
+      <div className="headerActions">
+        <GithubButton />
+        {showBack && (
+          <button
+            className="guideBack"
+            onClick={onBack}
+            aria-label="Back to Money Wrapped"
+          >
+            ← <span>Back</span>
+          </button>
+        )}
+      </div>
     </header>
   );
 }
-function SiteFooter() {
+function SiteFooter({ onPrivacy, privacyActive = false }) {
   return (
     <footer className="siteFooter">
-      <div>
-        <p>Statements stay in your browser.</p>
+      <div className="footerCopy">
+        <p className="footerLead">Your statement stays in this browser.</p>
         <p>
           Money Wrapped is an independent project and is not affiliated with or
           endorsed by Airtel Money.
         </p>
       </div>
-      <a href="https://mainza.dev">Made by mainza.dev</a>
+      <nav className="footerLinks" aria-label="Footer">
+        {privacyActive ? (
+          <span aria-current="page">Privacy policy</span>
+        ) : (
+          <button onClick={onPrivacy}>Privacy policy</button>
+        )}
+        <a href="https://mainza.dev">Made by mainza.dev</a>
+      </nav>
     </footer>
   );
 }
-function StatementGuide({ onBack, onUpload }) {
+function StatementGuide({ onBack, onUpload, onPrivacy }) {
   return (
     <div className="shell guideShell">
       <SiteHeader showBack onBack={onBack} />
@@ -324,7 +389,98 @@ function StatementGuide({ onBack, onUpload }) {
           </button>
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter onPrivacy={onPrivacy} />
+    </div>
+  );
+}
+function PrivacyPolicy({ onBack }) {
+  return (
+    <div className="shell guideShell privacyShell">
+      <SiteHeader showBack onBack={onBack} />
+      <main className="guidePage privacyPage">
+        <section className="guideIntro">
+          <p className="guideKicker">Privacy policy</p>
+          <h1>Your statement stays in this browser.</h1>
+          <p>
+            Money Wrapped makes a personal recap from an Airtel Money
+            statement. Your statement is processed on your device, not uploaded
+            to us.
+          </p>
+        </section>
+        <div className="privacySections">
+          <section>
+            <h2>Statement processing</h2>
+            <p>
+              When you choose a PDF, your browser reads it and extracts the
+              transaction details needed for the recap. The file and parsed
+              details stay in browser memory. Money Wrapped has no account
+              system, statement database, or upload endpoint.
+            </p>
+          </section>
+          <section>
+            <h2>Recaps and videos</h2>
+            <p>
+              Recaps and videos are created in your browser. They may show the
+              account holder, dates, amounts, recipients, and withdrawal agents
+              from your statement. Turn on <strong>Hide names</strong> before
+              creating a video to hide the account holder, recipients, and
+              agents. Amounts and dates remain visible.
+            </p>
+          </section>
+          <section>
+            <h2>Sharing and downloads</h2>
+            <p>
+              Your statement and recap are never shared automatically. If you
+              choose Share or Download, your browser or device handles the file
+              and any destination you select. Copies saved or shared from your
+              device are governed by that device or service.
+            </p>
+          </section>
+          <section>
+            <h2>Network requests</h2>
+            <p>
+              The app loads its files from this website. It also asks GitHub for
+              the public repository’s star count for the header button. That
+              request does not include your statement, but GitHub may receive
+              ordinary connection information such as your IP address. Opening
+              GitHub follows GitHub’s own privacy practices.
+            </p>
+          </section>
+          <section>
+            <h2>Analytics</h2>
+            <p>
+              We use Umami Cloud to measure page views and feature use. The app
+              records event names for PDF selection, processing success or
+              failure, recap generation, playback start or completion, opening
+              Share, video downloads or sharing, and GitHub clicks. These events
+              do not include the PDF, its file name, transaction details, names,
+              or amounts. Umami may collect page and referrer URLs, browser and
+              device information, and approximate location. Its tracker does
+              not use cookies. See the{" "}
+              <a href="https://docs.umami.is/docs/faq">Umami FAQ</a> for details.
+            </p>
+          </section>
+          <section>
+            <h2>Storage and your choices</h2>
+            <p>
+              Money Wrapped does not use advertising cookies and does not save
+              statements in browser storage. Closing or reloading the tab clears
+              the recap held in memory. You can try the sample recap without
+              selecting a statement.
+            </p>
+          </section>
+          <section>
+            <h2>Questions</h2>
+            <p>
+              For privacy questions, visit <a href="https://mainza.dev">mainza.dev</a>.
+              Money Wrapped is independent and is not affiliated with or
+              endorsed by Airtel Money.
+            </p>
+          </section>
+        </div>
+        <p className="policyUpdated">Last updated December 8, 2026</p>
+      </main>
+      <SiteFooter privacyActive />
     </div>
   );
 }
@@ -339,7 +495,8 @@ function App() {
     [modal, setModal] = useState(false),
     [progress, setProgress] = useState(null),
     [video, setVideo] = useState(null),
-    [guideOpen, setGuideOpen] = useState(false);
+    [guideOpen, setGuideOpen] = useState(false),
+    [privacyOpen, setPrivacyOpen] = useState(false);
   const input = useRef(null),
     controller = useRef(null),
     touch = useRef(null),
@@ -361,9 +518,15 @@ function App() {
   const scene = scenes[index],
     last = scenes.length - 1;
   useEffect(() => {
+    trackUmami("page_view");
+  }, []);
+  useEffect(() => {
     if (!playing || !scene) return;
     const timer = setTimeout(() => {
-      if (index === last) setPlaying(false);
+        if (index === last) {
+          setPlaying(false);
+          trackUmami("replay_completed");
+        }
       else setIndex((i) => i + 1);
     }, scene.ms);
     return () => clearTimeout(timer);
@@ -426,6 +589,8 @@ function App() {
     setHideNames(false);
     setModal(false);
     setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    trackUmami("wrapped_generated");
+    trackUmami("replay_started");
     if (!history.state?.moneyWrappedReplay)
       history.pushState({ moneyWrappedReplay: true }, "");
     setResult(r);
@@ -435,12 +600,16 @@ function App() {
   }
   async function upload(file) {
     if (!file || busy) return;
+    trackUmami("statement_selected");
     setError("");
     setBusy(true);
     try {
       const { parsePdf } = await import("./pdf.mjs");
-      present(await parsePdf(file));
+      const parsed = await parsePdf(file);
+      trackUmami("statement_processed");
+      present(parsed);
     } catch (e) {
+      trackUmami("statement_failed");
       setError(
         e?.message && e.message.length < 160
           ? e.message
@@ -453,6 +622,7 @@ function App() {
   }
   function openShare() {
     setError("");
+    trackUmami("share_opened");
     resume.current = playing;
     setPlaying(false);
     setModal(true);
@@ -505,6 +675,7 @@ function App() {
     if (!shareable) return;
     try {
       await navigator.share({ files: [video.file] });
+      trackUmami("video_shared");
     } catch (e) {
       if (e.name !== "AbortError")
         setError("Sharing isn’t available here. Download the video instead.");
@@ -552,6 +723,8 @@ function App() {
     } else if (e.key === "Escape")
       history.state?.moneyWrappedReplay ? history.back() : reset();
   }
+  if (privacyOpen && !result)
+    return <PrivacyPolicy onBack={() => setPrivacyOpen(false)} />;
   if (guideOpen && !result)
     return (
       <StatementGuide
@@ -560,13 +733,14 @@ function App() {
           setGuideOpen(false);
           requestAnimationFrame(() => input.current?.click());
         }}
+        onPrivacy={() => setPrivacyOpen(true)}
       />
     );
   if (result && scene)
     return (
       <main
         className="fullReplay"
-        style={{ "--replayBackdrop": scene.color }}
+        style={{ "--replayBackdrop": scene.color, "--replayInk": scene.ink }}
         aria-label="Money Wrapped replay"
       >
         <div
@@ -585,6 +759,14 @@ function App() {
         >
           <SceneCanvas scene={scene} index={index} playing={playing} />
         </div>
+        <a
+          className="sceneSiteLink"
+          href="https://moneywrapped.mainza.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          moneywrapped.mainza.dev
+        </a>
         <div className="shareDock">
           <button ref={shareButton} className="shareButton" onClick={openShare}>
             Share
@@ -662,6 +844,7 @@ function App() {
                   }
                   href={video.url}
                   download={video.file.name}
+                  onClick={() => trackUmami("video_downloaded")}
                 >
                   Download video
                 </a>
@@ -747,7 +930,7 @@ function App() {
           </div>
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter onPrivacy={() => setPrivacyOpen(true)} />
     </div>
   );
 }

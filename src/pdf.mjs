@@ -1,7 +1,7 @@
 import * as pdfjs from "pdfjs-dist";
-import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker";
 import { extractRows, groupPdfItems, detectTemplate } from "./core.mjs";
-pdfjs.GlobalWorkerOptions.workerSrc = worker;
+pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
 export async function parsePdf(file) {
   if (file.size > 15 * 1024 * 1024)
     throw new Error("Choose a PDF under 15 MB.");

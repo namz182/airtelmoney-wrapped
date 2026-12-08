@@ -1572,3 +1572,143 @@ input:focus-visible {
     flex: 0 0 118px;
   }
 }
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.githubButton {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 11px;
+  color: #fff5f4;
+  background: #300d16;
+  border: 1px solid #6c303b;
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.githubButton:hover {
+  background: #42111e;
+  border-color: #ff8993;
+}
+.githubStars {
+  color: #ffb9c0;
+  font-variant-numeric: tabular-nums;
+}
+.guideBack {
+  margin-left: 0;
+}
+.siteFooter {
+  align-items: center;
+  gap: 22px;
+  padding: 22px 0 24px;
+}
+.footerCopy p {
+  max-width: 65ch;
+}
+.siteFooter .footerLead {
+  color: #fff5f4;
+  font-size: 0.98rem;
+  font-weight: 850;
+}
+.footerLinks {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.footerLinks a,
+.footerLinks button,
+.footerLinks span {
+  color: #ff99a4;
+  font: inherit;
+  font-weight: 800;
+  text-underline-offset: 3px;
+}
+.footerLinks button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.footerLinks span[aria-current="page"] {
+  color: #edcbd2;
+}
+.privacyPage .guideIntro {
+  padding-bottom: 28px;
+}
+.privacySections {
+  max-width: 760px;
+  border-top: 1px solid var(--line);
+}
+.privacySections section {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.privacySections h2 {
+  margin: 0 0 7px;
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
+}
+.privacySections p {
+  max-width: 72ch;
+  margin: 0;
+  color: #edcbd2;
+}
+.privacySections a {
+  color: #ff99a4;
+  text-underline-offset: 3px;
+}
+.policyUpdated {
+  margin: 18px 0 42px;
+  color: #c9aab0;
+  font-size: 0.84rem;
+}
+.sceneSiteLink {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(var(--safe-bottom) + 72px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 2px 6px;
+  background: var(--replayBackdrop);
+  color: var(--replayInk);
+  font-size: 0.8rem;
+  font-weight: 850;
+  line-height: 1.35;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sceneSiteLink:focus-visible {
+  outline-color: var(--replayInk);
+}
+@media (max-width: 700px) {
+  .headerActions {
+    gap: 7px;
+  }
+  .githubButton {
+    min-height: 36px;
+    padding: 5px 8px;
+    gap: 6px;
+    font-size: 0.78rem;
+  }
+  .siteFooter {
+    align-items: flex-start;
+  }
+  .footerLinks {
+    justify-content: flex-start;
+  }
+  .privacyPage .guideIntro {
+    padding-top: 36px;
+  }
+}

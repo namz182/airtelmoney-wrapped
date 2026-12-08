@@ -1,6 +1,6 @@
 # Money Wrapped
 
-A client-side React MVP that converts text-based Airtel Money Zambia PDF statements into animated recaps. There is no backend, account, analytics service or upload endpoint. The PDF.js library and worker are bundled with the app. Statement parsing, summaries and video encoding run in browser memory. The sample PDF contains only fictional transactions.
+A client-side React MVP that converts text-based Airtel Money Zambia PDF statements into animated recaps. There is no backend, account system or statement upload endpoint. The PDF.js library and worker are bundled with the app. Statement parsing, summaries and video encoding run in browser memory. Umami Cloud measures page views and product events without receiving statement contents. The sample PDF contains only fictional transactions.
 
 ## Run locally
 
@@ -21,13 +21,13 @@ Example recap screens are available in [`public/demo/`](public/demo/):
 
 ![Top people you sent money to](public/demo/top%20people.png)
 
-The app also includes a step-by-step [Airtel Money statement download guide](public/guide/) with screenshots from the Airtel app. Open **How to download a statement** on the upload screen to view it.
+The app also includes a step-by-step [Airtel Money statement download guide](public/guide/) with screenshots from the Airtel app. Open **How to download a statement** on the upload screen to view it. The privacy policy is linked in the site footer.
 
 ## First-version limits
 
 - Supports two Airtel Money Zambia PDF layouts: the separate Credited/Debited columns and the Transaction ID layout with a combined Amount and Credit/Debit column. When the official statement summary balances, the all-money scene uses its totals. Rankings and withdrawal extremes use the amounts printed on successful transaction rows. Other layouts, image-only scans and password-protected documents are not supported. Categorisation is heuristic. Where malformed rows are detected, the app warns and users should compare against their statement.
 - The portrait recap includes exact statement dates, account-holder name when available, money in and out, net and total movement, smallest outgoing amount, all money sent, all money withdrawn, your five highest cumulative named recipients, four highest cumulative named withdrawal agents, and withdrawal extremes. Video is silent and exported as MP4 if the browser provides that encoder, otherwise WebM. Keep the tab open for the capture. Export availability varies by device.
-- No account numbers, raw descriptions, statement files or transaction references are included in exports. Tap Share, then turn on Hide names before creating the video if you want the export to anonymise the account holder, recipients and withdrawal agents. This switch is off by default. Nothing is sent without choosing a destination from your device’s share sheet. If your browser cannot share files, download the video instead.
+- The statement is processed in the browser and is not uploaded to a Money Wrapped server. The page requests the public GitHub repository’s star count; that request contains no statement information. No account numbers, raw descriptions, statement files or transaction references are included in exports. Tap Share, then turn on Hide names before creating the video if you want the export to hide the account holder, recipients and withdrawal agents. This switch is off by default. A video is shared only if you choose a destination from your device’s share sheet. If your browser cannot share files, download the video instead.
 
 Money Wrapped is independent and is not affiliated with or endorsed by Airtel Money. Its palette is Airtel-inspired and uses the openly licensed rounded Nunito typeface, distributed in public/fonts with its license. Made by [mainza.dev](https://mainza.dev).
 

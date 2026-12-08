@@ -153,9 +153,17 @@ export function sceneText(scene) {
         (x.text ?? (x.value == null ? "Amount hidden" : money(x.value))),
     ),
     scene.detail,
+    "moneywrapped.mainza.dev",
   ].filter(Boolean);
 }
-export function drawScene(ctx, scene, index, time, full = false) {
+export function drawScene(
+  ctx,
+  scene,
+  index,
+  time,
+  full = false,
+  showSiteUrl = true,
+) {
   const p = clamp(time / scene.ms),
     beat = full ? 1 : ease(p * 3.65),
     drift = full ? 0 : p * 31;
@@ -283,7 +291,7 @@ export function drawScene(ctx, scene, index, time, full = false) {
   ctx.fillStyle = fg;
   put(scene.detail, 55, 958, 608, 29, 650);
   ctx.globalAlpha = full ? 1 : clamp(p * 17);
-  ctx.fillRect(55, 1185, 610 * (full ? 1 : p), 6);
+  ctx.fillRect(55, 1146, 610 * (full ? 1 : p), 6);
   ctx.globalAlpha = 1;
   if (!full && p > 0.94) {
     ctx.globalAlpha = clamp((p - 0.94) / 0.06) * 0.52;
@@ -293,5 +301,13 @@ export function drawScene(ctx, scene, index, time, full = false) {
       ctx.fillRect(i * 72, i % 2 ? 0 : 1280 - h, 72, h);
     }
     ctx.globalAlpha = 1;
+  }
+  if (showSiteUrl) {
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = fg;
+    ctx.textAlign = "center";
+    font(24, 800);
+    ctx.fillText("moneywrapped.mainza.dev", 360, 1198, 610);
+    ctx.textAlign = "left";
   }
 }
