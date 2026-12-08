@@ -21,7 +21,7 @@ Example recap screens are available in [`public/demo/`](public/demo/):
 
 ![Top people you sent money to](public/demo/top%20people.png)
 
-The app also includes a step-by-step [Airtel Money statement download guide](public/guide/) with screenshots from the Airtel app. Open **How to download a statement** on the upload screen to view it. The privacy policy is linked in the site footer.
+The app also includes a step-by-step [Airtel Money statement download guide](public/guide/) with screenshots from the Airtel app. Open [the guide](https://moneywrapped.mainza.dev/guide) from the upload screen. The [privacy policy](https://moneywrapped.mainza.dev/privacy) is linked in the site footer.
 
 ## First-version limits
 

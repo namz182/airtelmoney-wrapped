@@ -11,6 +11,22 @@ function trackUmami(eventName) {
     // Analytics must never interrupt statement processing or playback.
   }
 }
+function routeFromPath(pathname) {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  return path === "/guide" || path === "/privacy" ? path : "/";
+}
+function followInternalLink(event, navigate) {
+  if (
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  event.preventDefault();
+  navigate();
+}
 
 function Mosaic() {
   return (
@@ -250,9 +266,9 @@ function GithubButton() {
     </a>
   );
 }
-function SiteHeader({ showBack = false, onBack }) {
+function SiteHeader() {
   return (
-    <header className={"top" + (showBack ? " guideTop" : "")}>
+    <header className="top">
       <a className="brand" href="./">
         <span className="mark">
           <img src="/favicon.png" width="37" height="37" alt="" />
@@ -261,15 +277,6 @@ function SiteHeader({ showBack = false, onBack }) {
       </a>
       <div className="headerActions">
         <GithubButton />
-        {showBack && (
-          <button
-            className="guideBack"
-            onClick={onBack}
-            aria-label="Back to Money Wrapped"
-          >
-            ← <span>Back</span>
-          </button>
-        )}
       </div>
     </header>
   );
@@ -288,20 +295,26 @@ function SiteFooter({ onPrivacy, privacyActive = false }) {
         {privacyActive ? (
           <span aria-current="page">Privacy policy</span>
         ) : (
-          <button onClick={onPrivacy}>Privacy policy</button>
+          <a
+            href="/privacy"
+            onClick={(event) => {
+              if (onPrivacy) followInternalLink(event, onPrivacy);
+            }}
+          >
+            Privacy policy
+          </a>
         )}
         <a href="https://mainza.dev">Made by mainza.dev</a>
       </nav>
     </footer>
   );
 }
-function StatementGuide({ onBack, onUpload, onPrivacy }) {
+function StatementGuide({ onUpload, onPrivacy }) {
   return (
     <div className="shell guideShell">
-      <SiteHeader showBack onBack={onBack} />
+      <SiteHeader />
       <main className="guidePage">
         <section className="guideIntro">
-          <p className="guideKicker">Before you begin</p>
           <h1>Get your Airtel Money statement.</h1>
           <p>
             Use the Airtel app to download a PDF, then bring it here to make
@@ -393,10 +406,10 @@ function StatementGuide({ onBack, onUpload, onPrivacy }) {
     </div>
   );
 }
-function PrivacyPolicy({ onBack }) {
+function PrivacyPolicy() {
   return (
     <div className="shell guideShell privacyShell">
-      <SiteHeader showBack onBack={onBack} />
+      <SiteHeader />
       <main className="guidePage privacyPage">
         <section className="guideIntro">
           <p className="guideKicker">Privacy policy</p>
@@ -495,8 +508,7 @@ function App() {
     [modal, setModal] = useState(false),
     [progress, setProgress] = useState(null),
     [video, setVideo] = useState(null),
-    [guideOpen, setGuideOpen] = useState(false),
-    [privacyOpen, setPrivacyOpen] = useState(false);
+    [route, setRoute] = useState(() => routeFromPath(window.location.pathname));
   const input = useRef(null),
     controller = useRef(null),
     touch = useRef(null),
@@ -517,8 +529,29 @@ function App() {
   );
   const scene = scenes[index],
     last = scenes.length - 1;
+  function navigate(path, replace = false) {
+    const method = replace ? "replaceState" : "pushState";
+    window.history[method]({ moneyWrappedRoute: path }, "", path);
+    setRoute(path);
+  }
   useEffect(() => {
     trackUmami("page_view");
+  }, []);
+  useEffect(() => {
+    document.title =
+      route === "/guide"
+        ? "Download an Airtel Money statement · Money Wrapped"
+        : route === "/privacy"
+          ? "Privacy policy · Money Wrapped"
+          : "Money Wrapped";
+  }, [route]);
+  useEffect(() => {
+    const onPopState = () => {
+      const path = routeFromPath(window.location.pathname);
+      setRoute(path);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
   useEffect(() => {
     if (!playing || !scene) return;
@@ -723,17 +756,16 @@ function App() {
     } else if (e.key === "Escape")
       history.state?.moneyWrappedReplay ? history.back() : reset();
   }
-  if (privacyOpen && !result)
-    return <PrivacyPolicy onBack={() => setPrivacyOpen(false)} />;
-  if (guideOpen && !result)
+  if (route === "/privacy" && !result)
+    return <PrivacyPolicy />;
+  if (route === "/guide" && !result)
     return (
       <StatementGuide
-        onBack={() => setGuideOpen(false)}
         onUpload={() => {
-          setGuideOpen(false);
+          navigate("/", true);
           requestAnimationFrame(() => input.current?.click());
         }}
-        onPrivacy={() => setPrivacyOpen(true)}
+        onPrivacy={() => navigate("/privacy")}
       />
     );
   if (result && scene)
@@ -903,13 +935,15 @@ function App() {
                   ? "Reading your statement…"
                   : "Upload Airtel Money Statement"}
               </button>
-              <button
+              <a
                 className="textButton guideLink"
-                disabled={busy}
-                onClick={() => setGuideOpen(true)}
+                href="/guide"
+                onClick={(event) =>
+                  followInternalLink(event, () => navigate("/guide"))
+                }
               >
                 How to download a statement?
-              </button>
+              </a>
               <button
                 className="textButton"
                 disabled={busy}
@@ -930,7 +964,7 @@ function App() {
           </div>
         </section>
       </main>
-      <SiteFooter onPrivacy={() => setPrivacyOpen(true)} />
+      <SiteFooter onPrivacy={() => navigate("/privacy")} />
     </div>
   );
 }
