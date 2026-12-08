@@ -81,18 +81,12 @@ function renderVideo(scenes, onProgress, signal) {
       );
       return;
     }
-    const types = [
-      "video/mp4;codecs=avc1.42001E",
-      "video/mp4",
-      "video/webm;codecs=vp9",
-      "video/webm;codecs=vp8",
-      "video/webm",
-    ];
+    const types = ["video/mp4;codecs=avc1.42001E", "video/mp4"];
     const type = types.find((x) => MediaRecorder.isTypeSupported(x));
     if (!type) {
       reject(
         new Error(
-          "This browser cannot encode a recap video. Try a recent Chrome or Edge.",
+          "MP4 video export is not supported in this browser. Try Safari or a recent Chrome or Edge.",
         ),
       );
       return;
@@ -145,6 +139,10 @@ function renderVideo(scenes, onProgress, signal) {
         return;
       }
       const mime = rec.mimeType || type;
+      if (!mime.includes("mp4")) {
+        reject(new Error("This browser did not produce an MP4 video."));
+        return;
+      }
       if (!chunks.length) {
         reject(
           new Error(
@@ -155,7 +153,7 @@ function renderVideo(scenes, onProgress, signal) {
       }
       resolve({
         blob: new Blob(chunks, { type: mime }),
-        extension: mime.includes("mp4") ? "mp4" : "webm",
+        extension: "mp4",
       });
     };
     const duration = scenes.reduce((a, b) => a + b.ms, 0);
@@ -878,7 +876,7 @@ function App() {
                   download={video.file.name}
                   onClick={() => trackUmami("video_downloaded")}
                 >
-                  Download video
+                  Download MP4
                 </a>
               )}
               {error && (

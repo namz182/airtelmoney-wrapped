@@ -7,6 +7,9 @@ const palettes = [
   ["#270814", "#ffe4e6"],
   ["#ef5360", "#280512"],
   ["#fce0e4", "#8e1126"],
+  ["#6c0923", "#fff1f3"],
+  ["#ffe8e9", "#9b1132"],
+  ["#bd142c", "#fff1f2"],
 ];
 const rank = (person, i, shown, kind = "Recipient") =>
   shown ? person.name : kind + " " + (i + 1);
@@ -112,6 +115,46 @@ export function makeScenes(result, t, privacy = {}) {
     },
     move(t.highestWithdrawal, "Highest withdrawal.", "high", hide),
     move(t.lowestWithdrawal, "Lowest withdrawal.", "low", hide),
+    ...(t.senders.length
+      ? [
+          {
+            title: "Who sent you the most?",
+            key: "senders",
+            type: "rank",
+            items: ranked(t.senders, 5, recipients, hide, "Sender"),
+            detail: "Top incoming transfers by sender",
+          },
+        ]
+      : []),
+    ...(t.balance
+      ? [
+          {
+            title: "Where your balance went.",
+            key: "balance",
+            type: "balance",
+            points: t.balance.points,
+            items: [
+              { label: "First recorded", value: t.balance.first.value },
+              { label: "Last recorded", value: t.balance.last.value },
+              { label: "Highest balance", value: t.balance.high.value },
+              { label: "Lowest balance", value: t.balance.low.value },
+            ].map((item) => ({ ...item, value: hide ? null : item.value })),
+            detail: "Running balance from your statement",
+          },
+        ]
+      : []),
+    ...(t.busiest
+      ? [
+          {
+            title: "Your busiest day.",
+            key: "busiest",
+            type: "busiest",
+            lead: dateLabel(t.busiest.date),
+            count: t.busiest.count,
+            detail: "Most transactions in one day",
+          },
+        ]
+      : []),
   ];
   return scenes.map((s, i) => ({
     ...s,
@@ -146,6 +189,8 @@ export function sceneText(scene) {
   return [
     scene.lead,
     value,
+    ...(scene.points ? ["Balance history"] : []),
+    scene.count ? scene.count + (scene.count === 1 ? " transaction" : " transactions") : "",
     ...(scene.items || []).map(
       (x) =>
         x.label +
@@ -246,6 +291,61 @@ export function drawScene(
       put(m.label, x, y, 285, 30, 700);
       put(m.text, x, y + 63, 292, 46, 900);
     });
+  } else if (scene.type === "balance") {
+    if (scene.points.length && scene.items[2].value != null) {
+      const left = 55,
+        right = 665,
+        top = 519,
+        bottom = 684,
+        nums = scene.points,
+        hi = scene.items[2].value,
+        lo = scene.items[3].value,
+        range = hi - lo;
+      const place = (v, i) => [
+        nums.length === 1 ? (left + right) / 2 : left + ((right - left) * i) / (nums.length - 1),
+        range ? bottom - ((bottom - top) * (v - lo)) / range : (top + bottom) / 2,
+      ];
+      const phase = full ? 1 : ease((p - 0.08) / 0.49),
+        at = phase * (nums.length - 1),
+        end = Math.floor(at);
+      ctx.globalAlpha = show(0.05) * 0.35;
+      ctx.fillRect(left, bottom + 18, right - left, 2);
+      ctx.globalAlpha = show(0.075);
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(...place(nums[0], 0));
+      for (let i = 1; i <= end; i++) ctx.lineTo(...place(nums[i], i));
+      const frac = at - end,
+        next = nums[end + 1] ?? nums[end],
+        head = place(nums[end] + (next - nums[end]) * frac, at);
+      if (frac > 0) ctx.lineTo(...head);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(...head, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineCap = "butt";
+      ctx.lineJoin = "miter";
+    }
+    scene.items.forEach((m, i) => {
+      const x = 55 + (i % 2) * 315,
+        y = 748 + Math.floor(i / 2) * 103,
+        a = show(i < 2 ? 0.23 : 0.48);
+      ctx.globalAlpha = a;
+      put(m.label, x, y + (1 - a) * 15, 291, 29, 750);
+      put(m.value == null ? "Hidden" : money(m.value), x, y + 48 + (1 - a) * 15, 295, 41, 900);
+    });
+  } else if (scene.type === "busiest") {
+    const a = show(0.16);
+    ctx.globalAlpha = a;
+    put(scene.lead, 54, 560 + (1 - a) * 31, 610, 65, 900);
+    const b = show(0.25);
+    ctx.globalAlpha = b;
+    if (scene.count) {
+      put(String(Math.round(scene.count * b)), 48, 749 + (1 - b) * 35, 626, 174, 950);
+      put(scene.count === 1 ? "transaction" : "transactions", 56, 817, 610, 45, 800);
+    }
   } else if (scene.type === "list" || scene.type === "rank") {
     (scene.items || []).forEach((m, i) => {
       const tall = (scene.items?.length ?? 0) > 4;

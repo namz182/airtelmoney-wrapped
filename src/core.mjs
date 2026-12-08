@@ -23,6 +23,10 @@ const humanName = (raw) => {
 };
 const sentPattern =
   /^(?:money\s+)?(?:sent(?:\s+money)?|send(?:\s+money)?|transfer(?:red)?)\s+to\b[\s:–-]*(.*)$/i;
+const incomingPattern =
+  /^(?:(?:money\s+)?(?:received(?:\s+money)?|transfer(?:red)?)|incoming\s+transfer)\s+from\b[\s:–-]*(.*)$/i;
+const incomingInstitution =
+  /^(?:zanaco|absa|stanbic|fnb|indo zambia|standard chartered|access bank|izb|ecobank|uba|atlas mara|zanaco xpress|bank of|nfs|eft|rtgs)\b/i;
 const agentPattern =
   /^(?:money\s+)?(?:(?:cash\s+)?withdraw(?:n|al)?|cash[ -]?out)\s+(?:from|by|at|via)\b[\s:–-]*(.*)$/i;
 const metadata =
@@ -135,7 +139,7 @@ function parseDate(raw) {
     ? d.toISOString().slice(0, 10)
     : "";
 }
-function makeRow(raw, details, credit, debit) {
+function makeRow(raw, details, credit, debit, balance = null, clock = "") {
   const date = parseDate(raw);
   if (
     !date ||
@@ -160,19 +164,40 @@ function makeRow(raw, details, credit, debit) {
   const sent = debit > 0 ? details.match(sentPattern) : null;
   const agent =
     category === "Cash out" && debit > 0 ? details.match(agentPattern) : null;
+  const incoming = credit > 0 ? details.match(incomingPattern) : null;
+  const rawSender = incoming?.[1]?.replace(/^[\s.,:–-]+/, "") || "";
+  const sender =
+    incoming && !incomingInstitution.test(rawSender)
+      ? personName(rawSender)
+      : "";
   return {
     date,
+    time: clockValue(clock),
     category,
     credit,
     debit,
+    balance,
     sent: !!sent,
     recipient: sent ? personName(sent[1]) : "",
     agent: agent ? agentName(agent[1]) : "",
+    sender,
   };
+}
+const clockPattern = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i;
+function clockValue(raw = "") {
+  const q = raw.match(clockPattern);
+  if (!q) return null;
+  let h = +q[1];
+  const m = +q[2],
+    s = +(q[3] || 0),
+    ap = q[4]?.toUpperCase();
+  if (m > 59 || s > 59 || h > 23 || (ap && (h < 1 || h > 12))) return null;
+  if (ap) h = (h % 12) + (ap === "PM" ? 12 : 0);
+  return h * 3600 + m * 60 + s;
 }
 const legacyStart = /^\s*\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}\s/;
 const detailStart =
-  /^\s*([\w.-]+)\s+(\d{1,2}[\/-]\d{1,2}[\/-](?:\d{4}|\d{2}))\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM))?\s*/i;
+  /^\s*([\w.-]+)\s+(\d{1,2}[\/-]\d{1,2}[\/-](?:\d{4}|\d{2}))\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM))?)\s*/i;
 const detailTail =
   /^(.*?)\s+(?:(?:Transaction\s+)?(Successful|Completed|Success|Failed|Pending|Reversed|Declined|Cancelled|Expired))\s+((?:ZMW\s*|K\s*)?[\d,]+(?:\.\d+)?)\s+(Credit|Debit)\s+((?:ZMW\s*|K\s*)?-?[\d,]+(?:\.\d+)?)\s*$/i;
 const amount = (s) =>
@@ -203,7 +228,7 @@ export function extractRows(lines, format = detectTemplate(lines) || "legacy") {
       const m = line.match(rowPattern);
       const row =
         m && Number.isFinite(n(m[5]))
-          ? makeRow(m[1], m[2], n(m[3]), n(m[4]))
+          ? makeRow(m[1], m[2], n(m[3]), n(m[4]), n(m[5]))
           : null;
       if (row) rows.push(row);
       else skipped++;
@@ -211,7 +236,7 @@ export function extractRows(lines, format = detectTemplate(lines) || "legacy") {
     }
     const begin = line.match(detailStart);
     if (!begin) continue;
-    const [, id, raw] = begin;
+    const [, id, raw, clock] = begin;
     const m = line.slice(begin[0].length).match(detailTail);
     if (!m) {
       skipped++;
@@ -238,7 +263,7 @@ export function extractRows(lines, format = detectTemplate(lines) || "legacy") {
     const v = amount(m[3]),
       credit = /^Credit$/i.test(m[4]);
     const row = Number.isFinite(amount(m[5]))
-      ? makeRow(raw, details, credit ? v : 0, credit ? 0 : v)
+      ? makeRow(raw, details, credit ? v : 0, credit ? 0 : v, amount(m[5]), clock)
       : null;
     if (row) {
       seen.add(id);
@@ -287,11 +312,47 @@ const ordered = (map) =>
         b.total - a.total || b.count - a.count || a.name.localeCompare(b.name),
     )
     .map((p) => ({ ...p, total: p.total / 1000 }));
+function balanceStats(rows) {
+  const observed = rows
+    .map((row, i) => ({ ...row, i }))
+    .filter((row) => Number.isFinite(row.balance));
+  if (!observed.length) return null;
+  const firstDay = observed[0].date,
+    lastDay = observed.at(-1).date,
+    direction = firstDay > lastDay ? -1 : 1,
+    timedDays = new Map();
+  for (const row of observed)
+    timedDays.set(
+      row.date,
+      (timedDays.get(row.date) ?? true) && row.time != null,
+    );
+  observed.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      (timedDays.get(a.date) ? a.time - b.time : 0) ||
+      direction * (a.i - b.i),
+  );
+  let high = observed[0],
+    low = high;
+  for (const row of observed) {
+    if (row.balance > high.balance) high = row;
+    if (row.balance < low.balance) low = row;
+  }
+  const point = (row) => ({ date: row.date, value: row.balance });
+  return {
+    points: observed.map((row) => row.balance),
+    first: point(observed[0]),
+    last: point(observed.at(-1)),
+    high: point(high),
+    low: point(low),
+  };
+}
 export function totals(rows, summary = null) {
   const buckets = new Map();
   const days = new Map();
   const byRecipient = new Map(),
-    byAgent = new Map();
+    byAgent = new Map(),
+    bySender = new Map();
   let credits = 0,
     debits = 0,
     sentTotal = 0,
@@ -310,6 +371,7 @@ export function totals(rows, summary = null) {
       buckets.set(r.category, (buckets.get(r.category) || 0) + r.debit);
     }
     days.set(r.date, (days.get(r.date) || 0) + 1);
+    if (r.credit > 0) tally(bySender, r.sender, r.credit);
     if (r.debit > 0) {
       if (!smallestOut || r.debit < smallestOut.debit) smallestOut = r;
       if (r.category === "Cash out") {
@@ -330,7 +392,20 @@ export function totals(rows, summary = null) {
     if (!min || r.date < min) min = r.date;
     if (r.date > max) max = r.date;
   }
+  const dayRanks = [...days].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    ),
+    busiest = dayRanks.length
+      ? {
+          date: dayRanks[0][0],
+          count: dayRanks[0][1],
+          tied: dayRanks.filter((day) => day[1] === dayRanks[0][1]).length,
+        }
+      : null;
   return {
+    balance: balanceStats(rows),
+    busiest,
+    senders: ordered(bySender),
     credits: summary?.credits ?? credits,
     debits: summary?.debits ?? debits,
     min,
